@@ -30,6 +30,8 @@ Three-colour panels take about 20 seconds to refresh, which does not matter once
 
 Wire it with USB unplugged. The panel runs on 3.3 V: never connect it to 5 V.
 
+![Wiring between the e-paper driver board and the ESP32](docs/wiring.svg)
+
 | Panel driver board | ESP32 |
 | --- | --- |
 | VCC | 3V3 |

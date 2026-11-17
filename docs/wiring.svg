@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 392" width="700" height="392" role="img" aria-labelledby="wiring-title wiring-desc">
+  <title id="wiring-title">Wiring between the e-paper driver board and the ESP32</title>
+  <desc id="wiring-desc">VCC to 3V3, PWR (if present) to 3V3, GND to GND, DIN to GPIO23, CLK to GPIO18, CS to GPIO27, DC to GPIO26, RST to GPIO25, BUSY to GPIO33.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .card { fill: #f6f8fa; stroke: #d0d7de; }
+    .rule { stroke: #d8dee4; }
+    .title { fill: #1f2328; font-size: 15px; font-weight: 600; }
+    .subtitle { fill: #59636e; font-size: 12px; }
+    .pin { fill: #1f2328; font-size: 13px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .hint { fill: #59636e; font-size: 12px; }
+    .wire { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+    .optional { stroke-dasharray: 7 6; }
+    @media (prefers-color-scheme: dark) {
+      .card { fill: #161b22; stroke: #30363d; }
+      .rule { stroke: #262c36; }
+      .title, .pin { fill: #e6edf3; }
+      .subtitle, .hint { fill: #9198a1; }
+    }
+  </style>
+
+  <!-- E-paper driver board -->
+  <rect class="card" x="12.5" y="12.5" width="262" height="368" rx="10"/>
+  <text class="title" x="28" y="40">E-paper panel</text>
+  <text class="subtitle" x="28" y="59">driver board header</text>
+  <g class="rule">
+    <path d="M13,74.5 H274 M13,108.5 H274 M13,142.5 H274 M13,176.5 H274 M13,210.5 H274 M13,244.5 H274 M13,278.5 H274 M13,312.5 H274 M13,346.5 H274"/>
+  </g>
+  <g class="hint">
+    <text x="28" y="95">3.3 V supply</text>
+    <text x="28" y="129">power enable, if present</text>
+    <text x="28" y="163">ground</text>
+    <text x="28" y="197">SPI data</text>
+    <text x="28" y="231">SPI clock</text>
+    <text x="28" y="265">chip select</text>
+    <text x="28" y="299">data / command</text>
+    <text x="28" y="333">reset</text>
+    <text x="28" y="367">busy signal</text>
+  </g>
+  <g class="pin" text-anchor="end">
+    <text x="258" y="95.5">VCC</text>
+    <text x="258" y="129.5">PWR</text>
+    <text x="258" y="163.5">GND</text>
+    <text x="258" y="197.5">DIN</text>
+    <text x="258" y="231.5">CLK</text>
+    <text x="258" y="265.5">CS</text>
+    <text x="258" y="299.5">DC</text>
+    <text x="258" y="333.5">RST</text>
+    <text x="258" y="367.5">BUSY</text>
+  </g>
+
+  <!-- ESP32 -->
+  <rect class="card" x="506.5" y="12.5" width="181" height="368" rx="10"/>
+  <text class="title" x="522" y="40">ESP32 DevKit v1</text>
+  <text class="subtitle" x="522" y="59">powered via USB</text>
+  <g class="rule">
+    <path d="M507,74.5 H687 M507,142.5 H687 M507,176.5 H687 M507,210.5 H687 M507,244.5 H687 M507,278.5 H687 M507,312.5 H687 M507,346.5 H687"/>
+  </g>
+  <g class="pin">
+    <text x="522" y="112.5">3V3</text>
+    <text x="522" y="163.5">GND</text>
+    <text x="522" y="197.5">GPIO23</text>
+    <text x="522" y="231.5">GPIO18</text>
+    <text x="522" y="265.5">GPIO27</text>
+    <text x="522" y="299.5">GPIO26</text>
+    <text x="522" y="333.5">GPIO25</text>
+    <text x="522" y="367.5">GPIO33</text>
+  </g>
+  <g class="hint" text-anchor="end">
+    <text x="672" y="197">MOSI</text>
+    <text x="672" y="231">SCK</text>
+  </g>
+
+  <!-- Wires -->
+  <g class="wire">
+    <path stroke="#e5484d" d="M274,91 C390,91 390,108 506,108"/>
+    <path stroke="#e5484d" class="optional" d="M274,125 C390,125 390,108 506,108"/>
+    <path stroke="#8b949e" d="M274,159 H506"/>
+    <path stroke="#3b82f6" d="M274,193 H506"/>
+    <path stroke="#c026d3" d="M274,227 H506"/>
+    <path stroke="#ea580c" d="M274,261 H506"/>
+    <path stroke="#0d9488" d="M274,295 H506"/>
+    <path stroke="#b7791f" d="M274,329 H506"/>
+    <path stroke="#8b5cf6" d="M274,363 H506"/>
+  </g>
+  <g>
+    <circle fill="#e5484d" cx="274" cy="91" r="4.5"/>
+    <circle fill="#e5484d" cx="274" cy="125" r="4.5"/>
+    <circle fill="#e5484d" cx="506" cy="108" r="4.5"/>
+    <circle fill="#8b949e" cx="274" cy="159" r="4.5"/>
+    <circle fill="#8b949e" cx="506" cy="159" r="4.5"/>
+    <circle fill="#3b82f6" cx="274" cy="193" r="4.5"/>
+    <circle fill="#3b82f6" cx="506" cy="193" r="4.5"/>
+    <circle fill="#c026d3" cx="274" cy="227" r="4.5"/>
+    <circle fill="#c026d3" cx="506" cy="227" r="4.5"/>
+    <circle fill="#ea580c" cx="274" cy="261" r="4.5"/>
+    <circle fill="#ea580c" cx="506" cy="261" r="4.5"/>
+    <circle fill="#0d9488" cx="274" cy="295" r="4.5"/>
+    <circle fill="#0d9488" cx="506" cy="295" r="4.5"/>
+    <circle fill="#b7791f" cx="274" cy="329" r="4.5"/>
+    <circle fill="#b7791f" cx="506" cy="329" r="4.5"/>
+    <circle fill="#8b5cf6" cx="274" cy="363" r="4.5"/>
+    <circle fill="#8b5cf6" cx="506" cy="363" r="4.5"/>
+  </g>
+</svg>
