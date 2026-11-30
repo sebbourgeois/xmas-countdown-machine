@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Render the firmware's screens to PNG files on a PC, without any hardware.
 
-Compiles src/screens.cpp together with Adafruit GFX against a tiny Arduino
-stand-in, runs it for each panel size and converts the result to PNG.
+Compiles src/screens.cpp and src/scenery.cpp together with Adafruit GFX against
+a tiny Arduino stand-in, runs it for each panel size and converts the result
+to PNG.
 
     python tools/preview/render.py                 # 800x480 and 400x300
     python tools/preview/render.py --size 480x800  # portrait 7.5"
@@ -53,7 +54,8 @@ def build(compiler: list[str], binary: Path) -> None:
     command = [
         *compiler, "-std=c++17", "-O1", "-DARDUINO=10800",
         f"-I{HERE / 'arduino_stub'}", f"-I{GFX_DIR}", f"-I{ROOT / 'include'}", f"-I{ROOT / 'src'}",
-        str(HERE / "preview.cpp"), str(ROOT / "src" / "screens.cpp"), str(GFX_DIR / "Adafruit_GFX.cpp"),
+        str(HERE / "preview.cpp"), str(ROOT / "src" / "screens.cpp"), str(ROOT / "src" / "scenery.cpp"),
+        str(GFX_DIR / "Adafruit_GFX.cpp"),
         "-o", str(binary),
     ]
     LOG.info("compiling preview")

@@ -1,6 +1,6 @@
 // Setup hotspot: a WPA2 access point with a small web form for the Wi-Fi
-// credentials, time zone and orientation. It only runs on request (BOOT
-// button) or while the device has never been configured.
+// credentials, time zone, orientation and scenery. It only runs on request
+// (BOOT button) or while the device has never been configured.
 #pragma once
 
 #include <Arduino.h>

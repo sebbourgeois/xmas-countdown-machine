@@ -2,9 +2,10 @@
 //
 // The board spends its life in deep sleep. Once a day, just after local
 // midnight, it wakes, joins Wi-Fi to read the time, redraws the panel if the
-// number changed and goes back to sleep. Pressing the BOOT button wakes it
-// into a setup hotspot instead. There is no loop: every wake-up is a fresh
-// boot that ends in deep sleep or a restart.
+// day changed (the new number, and the next frame of the seasonal scene) and
+// goes back to sleep. Pressing the BOOT button wakes it into a setup hotspot
+// instead. There is no loop: every wake-up is a fresh boot that ends in deep
+// sleep or a restart.
 #include <Arduino.h>
 #include <WiFi.h>
 #include <driver/rtc_io.h>
@@ -111,6 +112,8 @@ uint64_t secondsUntilNextWake(time_t now) {
   return wake > now ? static_cast<uint64_t>(wake - now) : kFallbackSeconds;
 }
 
+// The scene needs no part in this: it follows from the date, like `days`, and
+// saving new settings forgets the shown frame.
 int32_t countdownFrame(int32_t days, bool stale) {
   return days * 2 + (stale ? 1 : 0);
 }
@@ -153,14 +156,19 @@ void showSyncError(Sync sync) {
   // it, and say so on the panel once it has been drifting for a while.
   struct tm local;
   localtime_r(&now, &local);
-  const int32_t days = daysUntilChristmas(local.tm_year + 1900, local.tm_mon + 1, local.tm_mday);
+  const int32_t year = local.tm_year + 1900;
+  const uint32_t month = local.tm_mon + 1;
+  const uint32_t day = local.tm_mday;
+  const int32_t days = daysUntilChristmas(year, month, day);
+  const Backdrop backdrop = backdropFor(settings.scenery, year, month, day);
   const bool stale = now - lastSyncEpoch > static_cast<int64_t>(STALE_AFTER_S);
-  Serial.printf("[time] %04d-%02d-%02d %02d:%02d, %ld days to go%s\n", local.tm_year + 1900,
-                local.tm_mon + 1, local.tm_mday, local.tm_hour, local.tm_min,
-                static_cast<long>(days), stale ? " (clock not synced recently)" : "");
+  Serial.printf("[time] %04d-%02d-%02d %02d:%02d, %ld days to go, scene %d%s\n",
+                local.tm_year + 1900, local.tm_mon + 1, local.tm_mday, local.tm_hour, local.tm_min,
+                static_cast<long>(days), static_cast<int>(backdrop.scene),
+                stale ? " (clock not synced recently)" : "");
 
   show(countdownFrame(days, stale), [=](Adafruit_GFX& gfx, const Palette& colors) {
-    drawCountdown(gfx, colors, days, stale);
+    drawCountdown(gfx, colors, days, stale, backdrop);
   });
   // Measured from the same instant as the date above, so a wake-up that lands
   // seconds before midnight cannot skip a day.

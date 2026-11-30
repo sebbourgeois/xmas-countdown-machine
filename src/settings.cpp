@@ -12,6 +12,7 @@ constexpr char kKeySsid[] = "ssid";
 constexpr char kKeyPass[] = "pass";
 constexpr char kKeyZone[] = "zone";
 constexpr char kKeyRotation[] = "rot";
+constexpr char kKeyScenery[] = "scenery";
 constexpr char kKeySetupPass[] = "ap_pass";
 
 constexpr size_t kSetupPasswordLength = 8;
@@ -35,6 +36,11 @@ Settings loadSettings() {
   settings.pass = readString(prefs, kKeyPass, settings.pass);
   settings.tz = readString(prefs, kKeyZone, settings.tz);
   settings.rotation = static_cast<uint8_t>(constrain(prefs.getInt(kKeyRotation, 0), 0, 3));
+  // A board set up before scenes existed has no such key and keeps the default.
+  const int32_t scenery = prefs.isKey(kKeyScenery) ? prefs.getInt(kKeyScenery, -1) : -1;
+  if (scenery >= 0 && scenery < kSceneryChoices) {
+    settings.scenery = static_cast<Scenery>(scenery);
+  }
   prefs.end();
   return settings;
 }
@@ -49,6 +55,7 @@ bool saveSettings(const Settings& settings) {
   ok = (prefs.putString(kKeyPass, settings.pass) > 0 || settings.pass.isEmpty()) && ok;
   ok = prefs.putString(kKeyZone, settings.tz) > 0 && ok;
   ok = prefs.putInt(kKeyRotation, settings.rotation) > 0 && ok;
+  ok = prefs.putInt(kKeyScenery, static_cast<int32_t>(settings.scenery)) > 0 && ok;
   prefs.end();
   return ok;
 }

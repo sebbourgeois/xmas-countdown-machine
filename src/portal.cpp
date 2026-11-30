@@ -33,6 +33,14 @@ const char* const kOrientations[] = {
     "Portrait, upside down",
 };
 
+// In the order of the Scenery values.
+const char* const kSceneries[kSceneryChoices] = {
+    "Follow the seasons (northern hemisphere)",
+    "Follow the seasons (southern hemisphere)",
+    "Snow all year",
+    "None, just the number",
+};
+
 constexpr size_t kMaxSsidLength = 32;
 constexpr size_t kMinPassLength = 8;  // WPA2 passphrase limits
 constexpr size_t kMaxPassLength = 63;
@@ -113,7 +121,13 @@ void sendForm() {
   for (uint8_t i = 0; i < 4; ++i) {
     page += option(String(i), kOrientations[i], current->rotation == i);
   }
-  page += "</select><button type=\"submit\">Save and restart</button></form>";
+  page += "</select><label for=\"scenery\">Scenery</label><select id=\"scenery\" name=\"scenery\">";
+  for (uint8_t i = 0; i < kSceneryChoices; ++i) {
+    page += option(String(i), kSceneries[i], static_cast<uint8_t>(current->scenery) == i);
+  }
+  page += "</select><small>The picture around the number: snow in November and December, the "
+          "season's weather in the other months. It moves one step a day.</small>"
+          "<button type=\"submit\">Save and restart</button></form>";
   page += kPageFoot;
   server.send(200, "text/html", page);
 }
@@ -151,6 +165,11 @@ void handleSave() {
   updated.ssid = ssid;
   updated.tz = zone;
   updated.rotation = static_cast<uint8_t>(constrain(server.arg("rotation").toInt(), 0L, 3L));
+  // A form without the field (a page cached from older firmware) changes nothing.
+  const long scenery = server.hasArg("scenery") ? server.arg("scenery").toInt() : -1;
+  if (scenery >= 0 && scenery < kSceneryChoices) {
+    updated.scenery = static_cast<Scenery>(scenery);
+  }
 
   if (!saveSettings(updated)) {
     server.send(500, "text/plain", "Could not store the settings. Please try again.");

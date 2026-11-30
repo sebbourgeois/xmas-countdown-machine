@@ -2,9 +2,10 @@
 
 # Christmas countdown
 
-*An e-paper wall display that tells you how many days are left until Christmas.*
+*An e-paper wall display that tells you how many days are left until Christmas, in a scene that
+follows the time of year.*
 
-[Features](#features) • [Parts](#parts) • [Wiring](#wiring) • [Build and flash](#build-and-flash) • [First-time setup](#first-time-setup) • [Configuration](#configuration) • [Troubleshooting](#troubleshooting) • [Development](#development)
+[Features](#features) • [Scenes](#scenes) • [Parts](#parts) • [Wiring](#wiring) • [Build and flash](#build-and-flash) • [First-time setup](#first-time-setup) • [Configuration](#configuration) • [Troubleshooting](#troubleshooting) • [Development](#development)
 
 ![Countdown screen](docs/preview-countdown.png)
 
@@ -18,17 +19,44 @@ temporary hotspot; no cloud account, app or open port is involved.
 ## Features
 
 - **Set and forget.** The board sleeps almost all the time and wakes once a day to update the number.
+- **Seasonal scenes.** Around the number it draws a [scene](#scenes) for the time of year: falling
+  snow in November and December, the season's weather in the other months. The scene moves one
+  frame per day.
 - **Accurate dates.** It reads the time from NTP in your time zone, so month ends, leap years and
   daylight-saving changes are handled. On 25 December it shows "Merry Christmas!" and from the 26th
   it counts down to next year.
 - **Private by design.** The board joins your Wi-Fi for a few seconds a day, only to read the time.
   Nothing listens on your network in normal operation.
-- **Phone setup.** Press the BOOT button to open a setup hotspot and change Wi-Fi, time zone or
-  orientation from a captive-portal page. The hotspot password is random per device and shown on the panel.
+- **Phone setup.** Press the BOOT button to open a setup hotspot and change Wi-Fi, time zone,
+  orientation or scenery from a captive-portal page. The hotspot password is random per device and
+  shown on the panel.
 - **Any panel.** Works with any black/white or black/white/red SPI panel supported by
   [GxEPD2](https://github.com/ZinggJM/GxEPD2); the layout scales to the resolution, portrait or landscape.
 - **Honest status.** If the clock cannot be set, the panel says why ("No Wi-Fi", "No internet time")
   and the board retries by itself.
+
+## Scenes
+
+| Months | Scene | What changes from one day to the next |
+| --- | --- | --- |
+| November, December | Snow falling on firs and a cabin | The flakes fall, and the snowfall thickens towards Christmas. In December the big fir gets one bauble a day, then its star and presents on the 25th |
+| January, February | Winter: a bare tree and a snowman | Light snow falls |
+| March to May | Spring: sun on one side, a shower on the other | The rain falls, the tree comes into blossom and the tulips open one after another |
+| June to August | Summer: a beach under a warm sun | A boat sails across the bay, the waves roll and the gulls fly on |
+| September, October | Autumn: wind and toadstools | Leaves blow past while the tree sheds its own |
+
+| | |
+| --- | --- |
+| ![Winter](docs/preview-winter.png) | ![Spring](docs/preview-spring.png) |
+| ![Summer](docs/preview-summer.png) | ![Autumn](docs/preview-autumn.png) |
+| ![Advent](docs/preview-advent.png) | ![Christmas Day](docs/preview-christmas.png) |
+
+An e-paper panel cannot play an animation: a refresh takes seconds (about 20 on a three-colour
+panel) and flashes the whole panel. So a scene moves one frame per day instead, with each
+midnight refresh.
+
+The **Scenery** choice on the setup page selects the seasons of the northern or of the southern
+hemisphere, snow all year, or no scene at all. Without a scene the number takes the whole panel.
 
 ## Parts
 
@@ -91,7 +119,7 @@ A board without settings starts in setup mode and shows instructions on the pane
 1. On your phone, join the `Christmas-Setup` Wi-Fi using the password shown on the panel.
    The password is random per device, generated on first use.
 2. The settings page opens by itself; otherwise browse to `http://192.168.4.1`.
-3. Enter your Wi-Fi name and password, pick a time zone and orientation, and save.
+3. Enter your Wi-Fi name and password, pick a time zone, orientation and scenery, and save.
 
 The board restarts, fetches the time and draws the countdown. The hotspot closes after
 10 minutes without activity; press BOOT to reopen it.
@@ -185,8 +213,9 @@ redrawn, which matters on three-colour panels where a refresh is 20 seconds of f
 | Path | Purpose |
 | --- | --- |
 | [src/main.cpp](src/main.cpp) | Wake-up flow: setup or daily update, then deep sleep |
-| [src/countdown.h](src/countdown.h) | Date maths and retry back-off; pure functions, unit-tested on the host |
-| [src/screens.cpp](src/screens.cpp) | Everything that is drawn. Uses only the Adafruit GFX API, so it also compiles on a PC |
+| [src/countdown.h](src/countdown.h) | Date maths, which scene goes with which date, and retry back-off; pure functions, unit-tested on the host |
+| [src/screens.cpp](src/screens.cpp) | The layout of every screen. Uses only the Adafruit GFX API, so it also compiles on a PC |
+| [src/scenery.cpp](src/scenery.cpp) | The seasonal scenes drawn around the countdown. Adafruit GFX only, like `screens.cpp` |
 | [src/display.cpp](src/display.cpp) | The GxEPD2 panel driver |
 | [src/portal.cpp](src/portal.cpp) | Setup hotspot: captive-portal DNS and the settings page |
 | [src/settings.cpp](src/settings.cpp) | Settings in NVS and the per-device hotspot password |
@@ -199,8 +228,10 @@ redrawn, which matters on three-colour panels where a refresh is 20 seconds of f
 
 ### Previewing the screens
 
-After changing anything in `src/screens.cpp`, render the previews and look at the PNGs; it is
-the only way to check the layout without hardware. The default run covers 800x480 and 400x300:
+After changing anything in `src/screens.cpp` or `src/scenery.cpp`, render the previews and look
+at the PNGs; it is the only way to check the layout without hardware. The countdown is rendered
+for a list of dates in [tools/preview/preview.cpp](tools/preview/preview.cpp); add a date there to
+see what the panel will show on it. The default run covers 800x480 and 400x300:
 
 ```sh
 python tools/preview/render.py                 # 800x480 and 400x300
@@ -218,6 +249,7 @@ Regenerate them with:
 
 ```sh
 python tools/make_font.py AbrilFatface-Regular.ttf --size 169 --chars 0-9 --name CountdownDigits -o src/fonts/CountdownDigits.h
+python tools/make_font.py AbrilFatface-Regular.ttf --size 126 --chars 0-9 --name CountdownDigitsSmall -o src/fonts/CountdownDigitsSmall.h
 python tools/make_font.py AbrilFatface-Regular.ttf --size 108 --name CountdownTitle -o src/fonts/CountdownTitle.h
 python tools/make_font.py AbrilFatface-Regular.ttf --size 54 --name CountdownText -o src/fonts/CountdownText.h
 ```
@@ -228,8 +260,10 @@ built with it.
 
 ### Conventions
 
-- `src/screens.cpp` and `src/countdown.h` must not include ESP32 or GxEPD2 headers; the preview
-  tool and the native tests compile them on a PC.
+- `src/screens.cpp`, `src/scenery.cpp` and `src/countdown.h` must not include ESP32 or GxEPD2
+  headers; the preview tool and the native tests compile them on a PC.
+- A scene must paint the same picture every time it is drawn for a given day: the panel buffer
+  is filled page by page, with one call per page.
 - The pin assignment appears in three places that must agree: `include/config.h`, the wiring
   table above and the hand-drawn diagram [docs/wiring.svg](docs/wiring.svg).
 - Platform and library versions in [platformio.ini](platformio.ini) are pinned exactly.

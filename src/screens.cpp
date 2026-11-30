@@ -11,8 +11,10 @@
 #include <algorithm>
 
 #include "fonts/CountdownDigits.h"
+#include "fonts/CountdownDigitsSmall.h"
 #include "fonts/CountdownText.h"
 #include "fonts/CountdownTitle.h"
+#include "scenery.h"
 
 namespace {
 
@@ -37,6 +39,23 @@ struct Band {
   int16_t height() const { return bottom - top; }
 };
 
+// A line of text placed on the canvas, centred horizontally.
+struct Placed {
+  const char* text;
+  Face face;
+  int16_t top;  // of its ink
+  uint16_t color;
+};
+
+// The lines of the countdown screen. They are placed before anything is
+// drawn, so that a scene can be painted around them.
+struct Lines {
+  static constexpr size_t kMost = 3;
+  Placed line[kMost];
+  size_t count = 0;
+  void add(const Placed& placed) { line[count++] = placed; }
+};
+
 struct NoticeLine {
   const char* text;
   bool strong;  // large monospace, for things the reader has to type
@@ -52,8 +71,9 @@ constexpr int16_t kClassicFontHeight = 8;
 
 // Largest first: each list is searched for the first face that fits.
 const Face kNumberFaces[] = {
-    {&CountdownDigits, 4}, {&CountdownDigits, 3},    {&CountdownDigits, 2},
-    {&CountdownDigits, 1}, {&FreeSansBold18pt7b, 2}, {&FreeSansBold18pt7b, 1},
+    {&CountdownDigits, 4},      {&CountdownDigits, 3}, {&CountdownDigits, 2},
+    {&CountdownDigitsSmall, 2}, {&CountdownDigits, 1}, {&CountdownDigitsSmall, 1},
+    {&FreeSansBold18pt7b, 2},   {&FreeSansBold18pt7b, 1},
 };
 
 const Face kCaptionFaces[] = {
@@ -118,22 +138,42 @@ void begin(Adafruit_GFX& gfx, const Palette& colors) {
   gfx.fillScreen(colors.paper);
 }
 
-// A heavy accent border with a hairline inside it. Returns how far the
-// hairline sits from the canvas edge.
-int16_t drawFrame(Adafruit_GFX& gfx, const Palette& colors) {
+// The box a placed line inks.
+Box inkBox(Adafruit_GFX& gfx, const Placed& placed) {
+  const Extent extent = measure(gfx, placed.text, placed.face);
+  const int left = (gfx.width() - extent.w) / 2;
+  return Box{left, placed.top, left + extent.w, placed.top + extent.h};
+}
+
+// The frame is a heavy accent border with a hairline inside it.
+int16_t frameWeight(int16_t unit) {
+  return std::max<int16_t>(unit / 4, 2);
+}
+
+// How far the hairline of the frame sits from the canvas edge.
+int16_t frameInset(int16_t unit) {
+  return unit + 2 * frameWeight(unit);
+}
+
+// Draws the frame, first clearing the margin it stands in: a scene is allowed
+// to run over the edge of the picture.
+void drawFrame(Adafruit_GFX& gfx, const Palette& colors) {
   const int16_t unit = layoutUnit(gfx);
-  const int16_t thickness = std::max<int16_t>(unit / 4, 2);
-  for (int16_t i = 0; i < thickness; ++i) {
-    const int16_t inset = unit + i;
-    gfx.drawRect(inset, inset, gfx.width() - 2 * inset, gfx.height() - 2 * inset, colors.accent);
+  const int16_t inset = frameInset(unit);
+  gfx.fillRect(0, 0, gfx.width(), inset, colors.paper);
+  gfx.fillRect(0, gfx.height() - inset, gfx.width(), inset, colors.paper);
+  gfx.fillRect(0, inset, inset, gfx.height() - 2 * inset, colors.paper);
+  gfx.fillRect(gfx.width() - inset, inset, inset, gfx.height() - 2 * inset, colors.paper);
+  for (int16_t i = 0; i < frameWeight(unit); ++i) {
+    const int16_t edge = unit + i;
+    gfx.drawRect(edge, edge, gfx.width() - 2 * edge, gfx.height() - 2 * edge, colors.accent);
   }
-  const int16_t inset = unit + 2 * thickness;
   gfx.drawRect(inset, inset, gfx.width() - 2 * inset, gfx.height() - 2 * inset, colors.ink);
-  return inset;
 }
 
 // Two lines of the same face, centred as a block in `band`.
-void drawGreeting(Adafruit_GFX& gfx, const Palette& colors, int16_t textWidth, const Band& band) {
+void placeGreeting(Adafruit_GFX& gfx, const Palette& colors, int16_t textWidth, const Band& band,
+                   Lines& lines) {
   const char* first = "Merry";
   const char* second = "Christmas!";
   const int16_t gap = layoutUnit(gfx);
@@ -141,20 +181,17 @@ void drawGreeting(Adafruit_GFX& gfx, const Palette& colors, int16_t textWidth, c
   const int16_t firstHeight = measure(gfx, first, face).h;
   const int16_t secondHeight = measure(gfx, second, face).h;
   const int16_t top = band.top + (band.height() - (firstHeight + gap + secondHeight)) / 2;
-  drawCentred(gfx, first, face, top, colors.accent);
-  drawCentred(gfx, second, face, top + firstHeight + gap, colors.accent);
+  lines.add({first, face, top, colors.accent});
+  lines.add({second, face, static_cast<int16_t>(top + firstHeight + gap), colors.accent});
 }
 
-// The big number over its caption, centred as a block in `band`.
-void drawDaysLeft(Adafruit_GFX& gfx, const Palette& colors, int days, int16_t textWidth,
-                  const Band& band) {
-  char number[12];
-  snprintf(number, sizeof(number), "%d", days);
-  const char* caption = days == 1 ? "day until Christmas" : "days until Christmas";
-
-  // The caption is sized first; the number gets whatever height is left.
+// The big number over its caption, centred as a block in `band`. The caption
+// may be `captionLimit` high; the number gets whatever height is left.
+void placeDaysLeft(Adafruit_GFX& gfx, const Palette& colors, const char* number,
+                   const char* caption, int16_t textWidth, const Band& band, int16_t captionLimit,
+                   Lines& lines) {
   const int16_t unit = layoutUnit(gfx);
-  const Face captionFace = fit(gfx, caption, kCaptionFaces, textWidth, band.height() / 5);
+  const Face captionFace = fit(gfx, caption, kCaptionFaces, textWidth, captionLimit);
   const int16_t captionHeight = measure(gfx, caption, captionFace).h;
   const Face numberFace =
       fit(gfx, number, kNumberFaces, textWidth, band.height() - captionHeight - unit);
@@ -163,8 +200,8 @@ void drawDaysLeft(Adafruit_GFX& gfx, const Palette& colors, int days, int16_t te
   const int16_t gap = std::max<int16_t>(std::min<int16_t>(2 * unit, spare), 0);
 
   const int16_t top = band.top + (spare - gap) / 2;
-  drawCentred(gfx, number, numberFace, top, colors.accent);
-  drawCentred(gfx, caption, captionFace, top + numberHeight + gap, colors.ink);
+  lines.add({number, numberFace, top, colors.accent});
+  lines.add({caption, captionFace, static_cast<int16_t>(top + numberHeight + gap), colors.ink});
 }
 
 // A strong line that is too wide (a long network name) drops to the body face
@@ -243,26 +280,56 @@ void drawNotice(Adafruit_GFX& gfx, const Palette& colors, const char* title,
 
 }  // namespace
 
-void drawCountdown(Adafruit_GFX& gfx, const Palette& colors, int days, bool stale) {
+void drawCountdown(Adafruit_GFX& gfx, const Palette& colors, int days, bool stale,
+                   const Backdrop& backdrop) {
   const int16_t unit = layoutUnit(gfx);
   const int16_t textWidth = gfx.width() - 8 * unit;
-  begin(gfx, colors);
-  const int16_t padding = drawFrame(gfx, colors) + unit;
+  const int16_t inset = frameInset(unit);
+  const int16_t padding = inset + unit;
   Band band{padding, static_cast<int16_t>(gfx.height() - padding)};
+  // Sized from the whole panel, so that a scene does not shrink the small print.
+  const int16_t captionLimit = band.height() / 5;
+  const int16_t noteLimit = band.height() / 6;
 
+  // The picture is what the hairline of the frame encloses.
+  const Box picture{inset + 1, inset + 1, gfx.width() - inset - 1, gfx.height() - inset - 1};
+  const bool scenic = backdrop.scene != Scene::None;
+  if (scenic) {
+    // The ground of the scene takes the bottom of the picture.
+    band.bottom = picture.bottom - kSceneGroundUnits * unit - unit / 2;
+  }
+
+  // The text is placed first and drawn last: the scene is painted around it.
+  Lines lines;
   if (stale) {
     // The note takes the bottom of the band; everything else moves up.
     const char* note = "Clock not synced: check Wi-Fi (BOOT button opens setup)";
-    const Face face = fit(gfx, note, kFootnoteFaces, textWidth, band.height() / 6);
+    const Face face = fit(gfx, note, kFootnoteFaces, textWidth, noteLimit);
     const int16_t noteHeight = measure(gfx, note, face).h;
-    drawCentred(gfx, note, face, band.bottom - noteHeight, colors.ink);
+    lines.add({note, face, static_cast<int16_t>(band.bottom - noteHeight), colors.ink});
     band.bottom -= noteHeight + unit;
   }
-
+  char number[12];
   if (days == 0) {
-    drawGreeting(gfx, colors, textWidth, band);
+    placeGreeting(gfx, colors, textWidth, band, lines);
   } else {
-    drawDaysLeft(gfx, colors, days, textWidth, band);
+    snprintf(number, sizeof(number), "%d", days);
+    const char* caption = days == 1 ? "day until Christmas" : "days until Christmas";
+    placeDaysLeft(gfx, colors, number, caption, textWidth, band, captionLimit, lines);
+  }
+
+  begin(gfx, colors);
+  if (scenic) {
+    Box text[Lines::kMost];
+    for (size_t i = 0; i < lines.count; ++i) {
+      text[i] = inkBox(gfx, lines.line[i]);
+    }
+    drawScene(gfx, colors, Stage{picture, text, lines.count, unit}, backdrop, days);
+  }
+  drawFrame(gfx, colors);
+  for (size_t i = 0; i < lines.count; ++i) {
+    const Placed& placed = lines.line[i];
+    drawCentred(gfx, placed.text, placed.face, placed.top, placed.color);
   }
 }
 

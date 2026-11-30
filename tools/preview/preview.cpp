@@ -1,5 +1,6 @@
 // Renders the firmware's screens into image files on a PC, using the same
-// src/screens.cpp the device runs. Built and driven by render.py.
+// src/screens.cpp and src/scenery.cpp the device runs. Built and driven by
+// render.py.
 //
 // Usage: preview <output-dir> <width> <height> <tag>
 #include <stdio.h>
@@ -7,6 +8,7 @@
 
 #include <string>
 
+#include "countdown.h"
 #include "screens.h"
 
 namespace {
@@ -61,22 +63,50 @@ int main(int argc, char** argv) {
     ok = writePpm(outputDir + "/" + tag + "-" + name + ".ppm", canvas) && ok;
   };
 
-  struct Case {
-    const char* name;
-    int days;
-    bool stale;
+  // The countdown as the firmware draws it on a given date.
+  const auto countdown = [&](const char* name, int year, int month, int day, Scenery scenery,
+                             const Palette& colors = Palette{kWhite, kBlack, kRed},
+                             bool stale = false) {
+    drawCountdown(canvas, colors, daysUntilChristmas(year, month, day), stale,
+                  backdropFor(scenery, year, month, day));
+    save(name);
   };
-  // 300 is the widest number of the year in the digit font.
-  const Case cases[] = {
-      {"days-38", 38, false}, {"days-300", 300, false}, {"days-7", 7, false},
-      {"days-1", 1, false},   {"christmas", 0, false},  {"stale", 124, true},
-  };
-  for (const Case& item : cases) {
-    drawCountdown(canvas, threeColour, item.days, item.stale);
-    save(item.name);
-  }
-  drawCountdown(canvas, blackWhite, 38, false);
-  save("days-38-bw");
+
+  // Without a scene. 28 February is 300 days ahead, the widest number of the
+  // year in the digit font.
+  countdown("plain-nov-17", 2026, 11, 17, Scenery::Off);
+  countdown("plain-feb-28", 2027, 2, 28, Scenery::Off);
+  countdown("plain-dec-18", 2026, 12, 18, Scenery::Off);
+  countdown("plain-dec-24", 2026, 12, 24, Scenery::Off);
+  countdown("plain-christmas", 2026, 12, 25, Scenery::Off);
+  countdown("plain-stale", 2026, 8, 23, Scenery::Off, threeColour, true);
+  countdown("plain-nov-17-bw", 2026, 11, 17, Scenery::Off, blackWhite);
+
+  // The festive scene: early, during advent (a bauble a day), on the day and after.
+  countdown("festive-nov-01", 2026, 11, 1, Scenery::SeasonsNorth);
+  countdown("festive-nov-17", 2026, 11, 17, Scenery::SeasonsNorth);
+  countdown("festive-nov-18", 2026, 11, 18, Scenery::SeasonsNorth);  // the next day's frame
+  countdown("festive-dec-12", 2026, 12, 12, Scenery::SeasonsNorth);
+  countdown("festive-dec-24", 2026, 12, 24, Scenery::SeasonsNorth);
+  countdown("festive-christmas", 2026, 12, 25, Scenery::SeasonsNorth);
+  countdown("festive-dec-28", 2026, 12, 28, Scenery::SeasonsNorth);
+  countdown("festive-nov-17-bw", 2026, 11, 17, Scenery::SeasonsNorth, blackWhite);
+  countdown("festive-christmas-bw", 2026, 12, 25, Scenery::SeasonsNorth, blackWhite);
+
+  // The seasons, at the start and towards the end of each.
+  countdown("winter-jan-20", 2027, 1, 20, Scenery::SeasonsNorth);
+  countdown("winter-feb-28", 2027, 2, 28, Scenery::SeasonsNorth);
+  countdown("spring-mar-05", 2027, 3, 5, Scenery::SeasonsNorth);
+  countdown("spring-may-20", 2027, 5, 20, Scenery::SeasonsNorth);
+  countdown("summer-jul-18", 2027, 7, 18, Scenery::SeasonsNorth);
+  countdown("summer-jul-19", 2027, 7, 19, Scenery::SeasonsNorth);
+  countdown("summer-stale", 2027, 8, 23, Scenery::SeasonsNorth, threeColour, true);
+  countdown("autumn-sep-03", 2027, 9, 3, Scenery::SeasonsNorth);
+  countdown("autumn-oct-25", 2027, 10, 25, Scenery::SeasonsNorth);
+  countdown("summer-jul-18-bw", 2027, 7, 18, Scenery::SeasonsNorth, blackWhite);
+  countdown("autumn-oct-25-bw", 2027, 10, 25, Scenery::SeasonsNorth, blackWhite);
+  countdown("south-jan-20", 2027, 1, 20, Scenery::SeasonsSouth);
+  countdown("snow-jul-18", 2027, 7, 18, Scenery::AlwaysSnow);
 
   drawSetup(canvas, threeColour, "Christmas-Setup", "abcd2345", "192.168.4.1", 10);
   save("setup");

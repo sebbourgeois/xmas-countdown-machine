@@ -3,11 +3,14 @@
 
 #include <Arduino.h>
 
+#include "countdown.h"
+
 struct Settings {
   String ssid;
   String pass;
   String tz = "UTC0";    // POSIX TZ rule, e.g. CET-1CEST,M3.5.0,M10.5.0/3
   uint8_t rotation = 0;  // quarter turns, 0-3
+  Scenery scenery = Scenery::SeasonsNorth;  // what is drawn around the number
 
   bool configured() const { return !ssid.isEmpty(); }
 };

@@ -23,6 +23,53 @@ constexpr int32_t daysUntilChristmas(int32_t year, uint32_t month, uint32_t day)
   return daysFromCivil(targetYear, 12, 25) - daysFromCivil(year, month, day);
 }
 
+// The picture drawn around the countdown.
+enum class Scene : uint8_t { None, Festive, Winter, Spring, Summer, Autumn };
+
+// Which scenes the user wants. The values are stored in the settings: do not
+// renumber them.
+enum class Scenery : uint8_t { SeasonsNorth = 0, SeasonsSouth = 1, AlwaysSnow = 2, Off = 3 };
+constexpr uint8_t kSceneryChoices = 4;
+
+struct Backdrop {
+  Scene scene;
+  uint8_t progress;  // how far through its season the scene is, 0-99
+};
+
+// The scene for a local date. November and December are the festive snow
+// scene in both hemispheres; the other months follow the local season, and
+// `progress` lets a scene change as its season goes by.
+constexpr Backdrop backdropFor(Scenery scenery, int32_t year, uint32_t month, uint32_t day) {
+  if (scenery == Scenery::Off) {
+    return {Scene::None, 0};
+  }
+  if (scenery == Scenery::AlwaysSnow) {
+    return {Scene::Festive, 0};
+  }
+  struct Season {
+    uint32_t firstMonth;
+    uint32_t lastMonth;
+    Scene north;
+    Scene south;
+  };
+  constexpr Season seasons[] = {
+      {1, 2, Scene::Winter, Scene::Summer},  {3, 5, Scene::Spring, Scene::Autumn},
+      {6, 8, Scene::Summer, Scene::Winter},  {9, 10, Scene::Autumn, Scene::Spring},
+      {11, 12, Scene::Festive, Scene::Festive},
+  };
+  for (const Season& season : seasons) {
+    if (month >= season.firstMonth && month <= season.lastMonth) {
+      const int32_t start = daysFromCivil(year, season.firstMonth, 1);
+      const int32_t end = season.lastMonth == 12 ? daysFromCivil(year + 1, 1, 1)
+                                                 : daysFromCivil(year, season.lastMonth + 1, 1);
+      const int32_t elapsed = daysFromCivil(year, month, day) - start;
+      return {scenery == Scenery::SeasonsSouth ? season.south : season.north,
+              static_cast<uint8_t>(elapsed * 100 / (end - start))};
+    }
+  }
+  return {Scene::None, 0};  // not a month
+}
+
 // Seconds to wait before attempt number `failures + 1`: minSeconds after the
 // first failure, doubling each time, capped at maxSeconds.
 constexpr uint32_t retryDelaySeconds(uint32_t failures, uint32_t minSeconds, uint32_t maxSeconds) {
